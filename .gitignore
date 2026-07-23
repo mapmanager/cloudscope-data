@@ -1,3 +1,5 @@
 .DS_Store
-__MACOSX/
-*.tmp
+__pycache__/
+*.py[cod]
+dist/
+tmp/

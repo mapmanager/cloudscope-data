@@ -1,0 +1,16 @@
+[
+  {
+    "id": "diameter-sample-data",
+    "label": "Diameter Sample Data",
+    "description": "TIF kymograph sample data for diameter analysis demos.",
+    "url": "https://github.com/mapmanager/cloudscope-data/releases/download/v0.1.0/diameter-sample-data.zip",
+    "sha256": "c84048c404497585cfa2813b00cf8993d838237f4c796d609abe6024b5ebbc24"
+  },
+  {
+    "id": "velocity-sample-data",
+    "label": "Velocity Sample Data",
+    "description": "OIR kymograph sample data for velocity analysis demos.",
+    "url": "https://github.com/mapmanager/cloudscope-data/releases/download/v0.1.0/velocity-sample-data.zip",
+    "sha256": "52ef017c672a539814bfb313b29810760496b0260912f7b43faf2c72b1e22659"
+  }
+]

@@ -1,67 +1,120 @@
 # cloudscope-data
 
-Sample datasets for CloudScope and AcqStore.
+Sample datasets for AcqStore and CloudScope.
 
-The app downloads release zip archives at runtime. The data repo should remain
-separate from the main `cloudscope` Python package so packaged desktop apps stay
-small and sample data can be updated independently.
-
-## Current samples
-
-### demo-small
-
-Small example dataset for CloudScope development and demos.
-
-Contents:
-
-- two condition folders: `cond1/` and `cond2/`
-- raw Olympus OIR files
-- AcqStore sidecar JSON metadata
-- saved diameter analysis CSV files
-- saved Radon velocity analysis CSV files
-
-Archive convention:
+AcqStore discovers available samples from the catalog on the `main` branch:
 
 ```text
-demo-small-v1.zip
-  demo-small/
-    cond1/
-    cond2/
+https://raw.githubusercontent.com/mapmanager/cloudscope-data/main/catalog.json
 ```
 
-Build the archive from the parent directory with:
+Large sample ZIP files are stored as GitHub Release assets rather than committed to this repository. CloudScope uses the AcqStore sample-data API and does not maintain its own dataset registry.
+
+## Repository layout
+
+```text
+cloudscope-data/
+├── README.md
+├── catalog.json
+└── scripts/
+    └── build_sample_archive.py
+```
+
+Generated ZIP files are written to ignored `dist/`.
+
+## Catalog format
+
+`catalog.json` is an ordered JSON list. Each item requires:
+
+```json
+{
+  "id": "diameter-sample-data",
+  "label": "Diameter Sample Data",
+  "description": "TIF kymograph sample data for diameter analysis demos.",
+  "url": "https://github.com/mapmanager/cloudscope-data/releases/download/v0.1.0/diameter-sample-data.zip",
+  "sha256": "c84048c404497585cfa2813b00cf8993d838237f4c796d609abe6024b5ebbc24"
+}
+```
+
+Rules:
+
+- `id` is permanent and uses lowercase letters, numbers, and hyphens.
+- `label` and `description` are user-facing text.
+- `url` is the full HTTPS URL of an immutable GitHub Release asset.
+- `sha256` is the 64-character SHA-256 digest of that ZIP.
+- List order is client display order.
+- Every item is an AcqStore-loadable sample folder.
+
+## ZIP layout
+
+Every ZIP must contain exactly one top-level directory whose name equals the catalog `id`:
+
+```text
+diameter-sample-data.zip
+└── diameter-sample-data/
+    ├── condition-1/
+    ├── condition-2/
+    └── ...
+```
+
+The top-level directory must be directly loadable by `AcqImageList` as a folder.
+
+## Build a sample archive
+
+From the repository root:
 
 ```bash
-zip -r demo-small-v1.zip demo-small
+python scripts/build_sample_archive.py \
+    data-samples/diameter-sample-data \
+    --label "Diameter Sample Data" \
+    --description "TIF kymograph sample data for diameter analysis demos." \
+    --release-tag v0.2.0
 ```
 
-## Release process
+The source directory name is used as the default `id`. Use `--id` only when a different stable ID is required.
 
-1. Create or update the sample folder.
-2. Build the versioned archive:
+The command:
 
-   ```bash
-   zip -r demo-small-v1.zip demo-small
-   ```
+1. Creates `dist/<id>.zip` with the required top-level directory.
+2. Validates the ZIP layout.
+3. Computes its SHA-256 digest.
+4. Constructs the GitHub Release asset URL.
+5. Adds the item to `catalog.json`.
 
-3. Compute the SHA-256 hash:
+Preview without writing files:
 
-   ```bash
-   shasum -a 256 demo-small-v1.zip
-   ```
-
-4. Create a GitHub release, for example `v0.1.0`.
-5. Upload `demo-small-v1.zip` as a release asset.
-6. Update `src/acqstore/sample_data.py` in the main `cloudscope` repo if the URL,
-   version, or hash changed.
-
-Expected release asset URL:
-
-```text
-https://github.com/mapmanager/cloudscope-data/releases/download/v0.1.0/demo-small-v1.zip
+```bash
+python scripts/build_sample_archive.py \
+    data-samples/diameter-sample-data \
+    --label "Diameter Sample Data" \
+    --description "TIF kymograph sample data for diameter analysis demos." \
+    --release-tag v0.2.0 \
+    --dry-run
 ```
 
-## Notes
+To intentionally update an existing catalog item, add `--replace`:
 
-Do not add extra metadata files inside the sample dataset unless AcqStore itself
-needs them. Document dataset contents in this README instead.
+```bash
+python scripts/build_sample_archive.py \
+    data-samples/diameter-sample-data \
+    --label "Diameter Sample Data" \
+    --description "Updated TIF kymograph sample data for diameter analysis demos." \
+    --release-tag v0.2.0 \
+    --replace
+```
+
+## Publish a sample
+
+1. Prepare the local source directory.
+2. Run `scripts/build_sample_archive.py`.
+3. Inspect the generated ZIP and the `catalog.json` change.
+4. Create or open the matching GitHub release.
+5. Upload `dist/<id>.zip` as a release asset.
+6. Open the URL recorded in `catalog.json` and verify that it downloads.
+7. Commit and push `catalog.json` and any documentation changes.
+
+Upload and verify the ZIP before pushing the catalog update so clients never see an entry whose release asset is unavailable.
+
+## Managed sample data
+
+Downloaded samples are AcqStore-managed example data. AcqStore may replace a local sample when its catalog checksum changes. Copy modified sample data elsewhere before treating it as permanent work.
