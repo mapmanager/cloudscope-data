@@ -24,6 +24,12 @@ REQUIRED_FIELDS = {
     "sha256",
 }
 
+OPTIONAL_FIELDS = {
+    "primary_file",
+}
+
+ALLOWED_FIELDS = REQUIRED_FIELDS | OPTIONAL_FIELDS
+
 ID_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 SHA256_PATTERN = re.compile(r"^[0-9a-f]{64}$")
 URL_PREFIX = (
@@ -34,6 +40,23 @@ URL_PREFIX = (
 def fail(message: str) -> None:
     print(f"ERROR: {message}")
     sys.exit(1)
+
+
+def check_primary_file(value: object, sample_id: str) -> None:
+    """Fail unless ``value`` is a safe relative path inside the sample directory."""
+    if not isinstance(value, str) or not value.strip():
+        fail(f"Invalid primary_file for '{sample_id}': must be a non-empty string")
+
+    if value != value.strip():
+        fail(f"Invalid primary_file for '{sample_id}': must not have surrounding whitespace")
+    if "\\" in value:
+        fail(f"Invalid primary_file for '{sample_id}': use '/' as the path separator")
+    if value.startswith("/"):
+        fail(f"Invalid primary_file for '{sample_id}': must be relative to the '{sample_id}/' directory")
+    if value.endswith("/"):
+        fail(f"Invalid primary_file for '{sample_id}': must not end with '/'")
+    if any(part in ("", ".", "..") for part in value.split("/")):
+        fail(f"Invalid primary_file for '{sample_id}': must not contain empty, '.', or '..' segments")
 
 
 def main() -> None:
@@ -60,6 +83,10 @@ def main() -> None:
         if missing:
             fail(f"Entry {i} missing required field(s): {sorted(missing)}")
 
+        unknown = item.keys() - ALLOWED_FIELDS
+        if unknown:
+            fail(f"Entry {i} has unknown field(s): {sorted(unknown)}")
+
         sample_id = item["id"]
 
         if sample_id in ids:
@@ -75,7 +102,11 @@ def main() -> None:
         if not item["url"].startswith(URL_PREFIX):
             fail(f"Invalid release URL for '{sample_id}'")
 
-    print(f"✓ {len(catalog)} catalog entries")
+        if "primary_file" in item:
+            check_primary_file(item["primary_file"], sample_id)
+
+    single_file_count = sum(1 for item in catalog if "primary_file" in item)
+    print(f"✓ {len(catalog)} catalog entries ({single_file_count} single-file, {len(catalog) - single_file_count} folder)")
     print("✓ Catalog validation passed")
 
 

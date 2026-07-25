@@ -16,6 +16,8 @@ REPOSITORY = "mapmanager/cloudscope-data"
 ID_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 SHA256_PATTERN = re.compile(r"^[0-9a-f]{64}$")
 REQUIRED_FIELDS = ("id", "label", "description", "url", "sha256")
+OPTIONAL_FIELDS = ("primary_file",)
+ALLOWED_FIELDS = frozenset(REQUIRED_FIELDS) | frozenset(OPTIONAL_FIELDS)
 
 
 def _parse_args() -> argparse.Namespace:
@@ -26,7 +28,11 @@ def _parse_args() -> argparse.Namespace:
             "and add or replace its entry in catalog.json."
         )
     )
-    parser.add_argument("source_dir", type=Path, help="Local sample-data directory to archive.")
+    parser.add_argument(
+        "source",
+        type=Path,
+        help="Local sample-data directory, or a single file, to archive.",
+    )
     parser.add_argument("--label", required=True, help="Human-readable dataset label.")
     parser.add_argument("--description", required=True, help="Short dataset description.")
     parser.add_argument("--release-tag", required=True, help="GitHub release tag, for example v0.2.0.")
@@ -34,6 +40,25 @@ def _parse_args() -> argparse.Namespace:
         "--id",
         dest="sample_id",
         help="Stable dataset ID. Defaults to the source directory name.",
+    )
+    parser.add_argument(
+        "--primary-file",
+        dest="primary_file",
+        help=(
+            "Mark this as a single-file sample. Path relative to the top-level "
+            "'<id>/' directory identifying the one thing AcqImage should open. "
+            "Defaults to the file name when the source is a single file."
+        ),
+    )
+    parser.add_argument(
+        "--no-acqstore-sidecars",
+        action="store_true",
+        help=(
+            "For a single-file sample from a directory source, pack only the "
+            "primary file plus a sibling Olympus header '<stem>.txt' when "
+            "present. Omit AcqStore '<primary>.json' and analysis CSV sidecars. "
+            "Requires a primary file (via --primary-file or a file source)."
+        ),
     )
     parser.add_argument(
         "--catalog",
@@ -67,6 +92,20 @@ def _validate_text(value: str, field: str) -> str:
     return value
 
 
+def _validate_primary_file(value: str) -> str:
+    """Return ``value`` as a safe relative POSIX path inside the sample directory."""
+    value = _validate_text(value, "primary file")
+    if "\\" in value:
+        raise ValueError("primary file must use '/' as the path separator")
+    if value.startswith("/"):
+        raise ValueError("primary file must be relative to the top-level '<id>/' directory")
+    if value.endswith("/"):
+        raise ValueError("primary file must not end with '/'")
+    if any(part in ("", ".", "..") for part in value.split("/")):
+        raise ValueError("primary file must not contain empty, '.', or '..' segments")
+    return value
+
+
 def _load_catalog(path: Path) -> list[dict[str, str]]:
     if not path.exists():
         return []
@@ -92,6 +131,10 @@ def _validate_catalog(data: object) -> None:
             if not isinstance(value, str) or not value.strip():
                 raise ValueError(f"catalog item {index} has invalid {field!r}")
 
+        unknown = sorted(item.keys() - ALLOWED_FIELDS)
+        if unknown:
+            raise ValueError(f"catalog item {index} has unknown field(s): {unknown}")
+
         sample_id = item["id"]
         if not ID_PATTERN.fullmatch(sample_id):
             raise ValueError(f"catalog item {index} has invalid id {sample_id!r}")
@@ -103,14 +146,62 @@ def _validate_catalog(data: object) -> None:
             raise ValueError(f"catalog item {sample_id!r} must use an HTTPS URL")
         if not SHA256_PATTERN.fullmatch(item["sha256"]):
             raise ValueError(f"catalog item {sample_id!r} has an invalid SHA-256 digest")
+        if "primary_file" in item:
+            try:
+                _validate_primary_file(item["primary_file"])
+            except (AttributeError, TypeError, ValueError) as exc:
+                raise ValueError(f"catalog item {sample_id!r} has an invalid primary_file: {exc}") from exc
 
 
-def _write_zip(source_dir: Path, sample_id: str, archive_path: Path) -> None:
+def _olympus_txt_relative(primary_file: str) -> str:
+    """Return the Olympus ``.txt`` path that sits next to ``primary_file``."""
+    primary = Path(primary_file)
+    return (primary.parent / f"{primary.stem}.txt").as_posix()
+
+
+def _allowed_paths_for_no_acqstore_sidecars(source: Path, primary_file: str) -> set[str]:
+    """Return relative POSIX paths to pack when ``--no-acqstore-sidecars`` is set."""
+    primary_path = source / primary_file
+    if not primary_path.exists():
+        raise ValueError(f"Primary file {primary_file!r} is not present under {source}")
+
+    allowed = {Path(primary_file).as_posix()}
+    olympus_rel = _olympus_txt_relative(primary_file)
+    if (source / olympus_rel).is_file():
+        allowed.add(olympus_rel)
+    return allowed
+
+
+def _write_zip(
+    source: Path,
+    sample_id: str,
+    archive_path: Path,
+    *,
+    primary_file: str | None = None,
+    no_acqstore_sidecars: bool = False,
+) -> None:
     archive_path.parent.mkdir(parents=True, exist_ok=True)
+    allowed: set[str] | None = None
+    if no_acqstore_sidecars:
+        if primary_file is None:
+            raise ValueError("--no-acqstore-sidecars requires a primary file")
+        if source.is_dir():
+            allowed = _allowed_paths_for_no_acqstore_sidecars(source, primary_file)
+
     with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         archive.writestr(f"{sample_id}/", "")
-        for path in sorted(source_dir.rglob("*")):
-            relative = path.relative_to(source_dir)
+        if source.is_file():
+            archive.write(source, (Path(sample_id) / source.name).as_posix())
+            return
+        for path in sorted(source.rglob("*")):
+            relative = path.relative_to(source)
+            relative_posix = relative.as_posix()
+            if allowed is not None and path.is_file() and relative_posix not in allowed:
+                continue
+            if allowed is not None and path.is_dir():
+                # Only emit directory entries that lead to an allowed file.
+                if not any(name == relative_posix or name.startswith(f"{relative_posix}/") for name in allowed):
+                    continue
             archive_name = Path(sample_id) / relative
             if path.is_dir():
                 archive.writestr(f"{archive_name.as_posix()}/", "")
@@ -118,7 +209,7 @@ def _write_zip(source_dir: Path, sample_id: str, archive_path: Path) -> None:
                 archive.write(path, archive_name.as_posix())
 
 
-def _validate_zip(archive_path: Path, sample_id: str) -> None:
+def _validate_zip(archive_path: Path, sample_id: str, primary_file: str | None = None) -> None:
     with zipfile.ZipFile(archive_path) as archive:
         names = archive.namelist()
         if not names:
@@ -129,6 +220,18 @@ def _validate_zip(archive_path: Path, sample_id: str) -> None:
         top_levels = {name.split("/", 1)[0] for name in names if name}
         if top_levels != {sample_id}:
             raise ValueError(f"Archive must contain exactly one top-level directory named {sample_id!r}")
+        if primary_file is not None:
+            _validate_primary_file_in_zip(names, sample_id, primary_file)
+
+
+def _validate_primary_file_in_zip(names: list[str], sample_id: str, primary_file: str) -> None:
+    """Confirm the archive holds the primary file (or a directory-backed store such as OME-Zarr)."""
+    target = f"{sample_id}/{primary_file}"
+    if target in names:
+        return
+    if any(name.startswith(f"{target}/") for name in names):
+        return
+    raise ValueError(f"Archive does not contain primary file {primary_file!r} inside {sample_id}/")
 
 
 def _sha256(path: Path) -> str:
@@ -163,14 +266,27 @@ def _updated_catalog(
 def main() -> int:
     args = _parse_args()
     try:
-        source_dir = args.source_dir.expanduser().resolve(strict=True)
-        if not source_dir.is_dir():
-            raise ValueError(f"Source is not a directory: {source_dir}")
+        source = args.source.expanduser().resolve(strict=True)
+        if not source.is_dir() and not source.is_file():
+            raise ValueError(f"Source is neither a directory nor a file: {source}")
 
-        sample_id = (args.sample_id or source_dir.name).strip()
+        default_id = source.name if source.is_dir() else source.stem
+        sample_id = (args.sample_id or default_id).strip()
         if not ID_PATTERN.fullmatch(sample_id):
             raise ValueError(
                 "Dataset ID must contain only lowercase letters, numbers, and single hyphens"
+            )
+
+        if args.primary_file is not None:
+            primary_file: str | None = _validate_primary_file(args.primary_file)
+        elif source.is_file():
+            primary_file = _validate_primary_file(source.name)
+        else:
+            primary_file = None
+
+        if args.no_acqstore_sidecars and primary_file is None:
+            raise ValueError(
+                "--no-acqstore-sidecars requires a primary file; pass --primary-file or a file source"
             )
 
         label = _validate_text(args.label, "label")
@@ -192,13 +308,18 @@ def main() -> int:
             "description": description,
             "url": url,
         }
+        primary_entry = {"primary_file": primary_file} if primary_file is not None else {}
+        write_kwargs = {
+            "primary_file": primary_file,
+            "no_acqstore_sidecars": args.no_acqstore_sidecars,
+        }
 
         if args.dry_run:
             with tempfile.TemporaryDirectory() as tmp_dir:
                 temporary_archive = Path(tmp_dir) / archive_name
-                _write_zip(source_dir, sample_id, temporary_archive)
-                _validate_zip(temporary_archive, sample_id)
-                entry = {**base_entry, "sha256": _sha256(temporary_archive)}
+                _write_zip(source, sample_id, temporary_archive, **write_kwargs)
+                _validate_zip(temporary_archive, sample_id, primary_file)
+                entry = {**base_entry, "sha256": _sha256(temporary_archive), **primary_entry}
             _updated_catalog(catalog, entry, replace=args.replace)
             print("Dry run: no ZIP or catalog file was written.")
             print(json.dumps(entry, indent=2))
@@ -207,10 +328,10 @@ def main() -> int:
 
         if archive_path.exists():
             archive_path.unlink()
-        _write_zip(source_dir, sample_id, archive_path)
-        _validate_zip(archive_path, sample_id)
+        _write_zip(source, sample_id, archive_path, **write_kwargs)
+        _validate_zip(archive_path, sample_id, primary_file)
 
-        entry = {**base_entry, "sha256": _sha256(archive_path)}
+        entry = {**base_entry, "sha256": _sha256(archive_path), **primary_entry}
         updated_catalog = _updated_catalog(catalog, entry, replace=args.replace)
 
         catalog_path.parent.mkdir(parents=True, exist_ok=True)
@@ -219,6 +340,10 @@ def main() -> int:
         print(f"Created ZIP: {archive_path}")
         print(f"SHA-256: {entry['sha256']}")
         print(f"Release URL: {entry['url']}")
+        if primary_file is not None:
+            print(f"Primary file: {primary_file}")
+        if args.no_acqstore_sidecars:
+            print("Sidecars: Olympus .txt kept when present; AcqStore .json / analysis CSV omitted")
         print(f"Updated catalog: {catalog_path}")
         print("\nCatalog entry:")
         print(json.dumps(entry, indent=2))
