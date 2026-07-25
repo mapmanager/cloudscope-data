@@ -35,7 +35,7 @@ def _parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--label", required=True, help="Human-readable dataset label.")
     parser.add_argument("--description", required=True, help="Short dataset description.")
-    parser.add_argument("--release-tag", required=True, help="GitHub release tag, for example v0.2.0.")
+    parser.add_argument("--release-tag", required=True, help="GitHub release tag, for example v0.1.0.")
     parser.add_argument(
         "--id",
         dest="sample_id",

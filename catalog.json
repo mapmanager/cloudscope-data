@@ -17,7 +17,7 @@
     "id": "kymograph-flow",
     "label": "Kymograph Flow (single file)",
     "description": "One OIR line-scan kymograph for velocity and heart-rate demos.",
-    "url": "https://github.com/mapmanager/cloudscope-data/releases/download/v0.2.0/kymograph-flow.zip",
+    "url": "https://github.com/mapmanager/cloudscope-data/releases/download/v0.1.0/kymograph-flow.zip",
     "sha256": "443e18e45ece4c41bc99df1416cabf8f6d76b9a97cd6d72b01fcd469fd23bd9e",
     "primary_file": "20251014_A98_0002.oir"
   },
@@ -25,7 +25,7 @@
     "id": "kymograph-diameter",
     "label": "Kymograph Diameter (single file)",
     "description": "One TIF line-scan kymograph for diameter and sum-intensity demos.",
-    "url": "https://github.com/mapmanager/cloudscope-data/releases/download/v0.2.0/kymograph-diameter.zip",
+    "url": "https://github.com/mapmanager/cloudscope-data/releases/download/v0.1.0/kymograph-diameter.zip",
     "sha256": "1bddfdad47c1a982756fd66253b9c4334f910efdd8510b1855d3896d3b8a0e9f",
     "primary_file": "220110n_0005.tif"
   }

@@ -46,7 +46,7 @@ A single-file sample adds `primary_file`:
   "id": "kymograph-flow",
   "label": "Kymograph Flow (single file)",
   "description": "One OIR line-scan kymograph for velocity and heart-rate demos.",
-  "url": "https://github.com/mapmanager/cloudscope-data/releases/download/v0.2.0/kymograph-flow.zip",
+  "url": "https://github.com/mapmanager/cloudscope-data/releases/download/v0.1.0/kymograph-flow.zip",
   "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
   "primary_file": "20251014_A98_0002.oir"
 }
@@ -124,7 +124,7 @@ python scripts/build_sample_archive.py \
     data-samples/diameter-sample-data \
     --label "Diameter Sample Data" \
     --description "TIF kymograph sample data for diameter analysis demos." \
-    --release-tag v0.2.0
+    --release-tag v0.1.0
 ```
 
 The source directory name is used as the default `id`. Use `--id` only when a different stable ID is required.
@@ -147,7 +147,7 @@ python scripts/build_sample_archive.py \
     --id kymograph-flow \
     --label "Kymograph Flow (single file)" \
     --description "One OIR line-scan kymograph for velocity and heart-rate demos." \
-    --release-tag v0.2.0
+    --release-tag v0.1.0
 ```
 
 To pack from a directory that holds one recording plus neighbors (for example a
@@ -166,7 +166,7 @@ python scripts/build_sample_archive.py \
     --no-acqstore-sidecars \
     --label "Kymograph Diameter (single file)" \
     --description "One TIF line-scan kymograph for diameter and sum-intensity demos." \
-    --release-tag v0.2.0
+    --release-tag v0.1.0
 ```
 
 `--primary-file` is relative to the top-level `<id>/` directory, which is the same as being relative to the source directory. The build fails if that path is not in the resulting ZIP. Omit `--primary-file` for a directory source and the entry stays a folder sample.
@@ -178,7 +178,7 @@ python scripts/build_sample_archive.py \
     data-samples/diameter-sample-data \
     --label "Diameter Sample Data" \
     --description "TIF kymograph sample data for diameter analysis demos." \
-    --release-tag v0.2.0 \
+    --release-tag v0.1.0 \
     --dry-run
 ```
 
@@ -189,7 +189,7 @@ python scripts/build_sample_archive.py \
     data-samples/diameter-sample-data \
     --label "Diameter Sample Data" \
     --description "Updated TIF kymograph sample data for diameter analysis demos." \
-    --release-tag v0.2.0 \
+    --release-tag v0.1.0 \
     --replace
 ```
 
