@@ -28,5 +28,13 @@
     "url": "https://github.com/mapmanager/cloudscope-data/releases/download/v0.1.0/kymograph-diameter.zip",
     "sha256": "1bddfdad47c1a982756fd66253b9c4334f910efdd8510b1855d3896d3b8a0e9f",
     "primary_file": "220110n_0005.tif"
+  },
+  {
+    "id": "rr30a-two-channel",
+    "label": "RR30A Two Channel",
+    "description": "Two-channel TIFF volume",
+    "url": "https://github.com/mapmanager/cloudscope-data/releases/download/v0.1.0/rr30a-two-channel.zip",
+    "sha256": "22ec5e8796761f5b768d5e496d46ad3304d40f0e76dfa5ffeba60dc8109f0f6a",
+    "primary_file": "rr30a-two-channel.tif"
   }
 ]

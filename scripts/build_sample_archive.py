@@ -191,7 +191,9 @@ def _write_zip(
     with zipfile.ZipFile(archive_path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         archive.writestr(f"{sample_id}/", "")
         if source.is_file():
+            print(f"  adding {source.name} → {sample_id}/{source.name} ...", flush=True)
             archive.write(source, (Path(sample_id) / source.name).as_posix())
+            print("  done writing ZIP contents.", flush=True)
             return
         for path in sorted(source.rglob("*")):
             relative = path.relative_to(source)
@@ -206,7 +208,9 @@ def _write_zip(
             if path.is_dir():
                 archive.writestr(f"{archive_name.as_posix()}/", "")
             elif path.is_file():
+                print(f"  adding {relative_posix} ...", flush=True)
                 archive.write(path, archive_name.as_posix())
+        print("  done writing ZIP contents.", flush=True)
 
 
 def _validate_zip(archive_path: Path, sample_id: str, primary_file: str | None = None) -> None:
@@ -317,6 +321,7 @@ def main() -> int:
         if args.dry_run:
             with tempfile.TemporaryDirectory() as tmp_dir:
                 temporary_archive = Path(tmp_dir) / archive_name
+                print(f"Making ZIP (dry-run): {temporary_archive} ...", flush=True)
                 _write_zip(source, sample_id, temporary_archive, **write_kwargs)
                 _validate_zip(temporary_archive, sample_id, primary_file)
                 entry = {**base_entry, "sha256": _sha256(temporary_archive), **primary_entry}
@@ -328,9 +333,11 @@ def main() -> int:
 
         if archive_path.exists():
             archive_path.unlink()
+        print(f"Making ZIP: {archive_path} ...", flush=True)
         _write_zip(source, sample_id, archive_path, **write_kwargs)
+        print("Validating ZIP ...", flush=True)
         _validate_zip(archive_path, sample_id, primary_file)
-
+        print("Computing SHA-256 ...", flush=True)
         entry = {**base_entry, "sha256": _sha256(archive_path), **primary_entry}
         updated_catalog = _updated_catalog(catalog, entry, replace=args.replace)
 
