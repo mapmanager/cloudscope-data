@@ -1,0 +1,38 @@
+{
+  "accepted": true,
+  "analysis": [],
+  "experiment_metadata": {
+    "age": "",
+    "branch_order": null,
+    "cell_type": "",
+    "condition": "",
+    "condition2": "",
+    "date": "",
+    "depth": null,
+    "direction": "",
+    "genotype": "",
+    "note": "",
+    "region": "",
+    "sex": "",
+    "species": "",
+    "treatment": "",
+    "treatment2": ""
+  },
+  "image_contrast": {},
+  "image_header_metadata": {
+    "date": "",
+    "dims": "('Z', 'C', 'Y', 'X')",
+    "dtype": "uint16",
+    "num_channels": 2,
+    "num_scenes": 1,
+    "physical_label_x": "um",
+    "physical_label_y": "um",
+    "physical_unit_x": 0.15,
+    "physical_unit_y": 0.15,
+    "shape": "(70, 2, 1024, 1024)",
+    "sizes": "{'Z': 70, 'C': 2, 'Y': 1024, 'X': 1024}",
+    "time": ""
+  },
+  "rois": [],
+  "version": 2
+}

@@ -1,3 +1,7 @@
+_secrets.md
+
+*.tif
+
 data-samples/
 data/
 *.zip
