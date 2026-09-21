@@ -1,3 +1,6 @@
+*.ome.zarr
+*.sanpy.zarr
+
 _secrets.md
 
 *.tif
